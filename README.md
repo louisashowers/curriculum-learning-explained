@@ -5,7 +5,7 @@ DS 6340 · Generative AI Models in Theory and Practice · Vanderbilt University 
 By Louisa Showers and Carleigh Steel
 
 > **Watch the presentation:** _video link coming soon_
-> **Try the interactive Curriculum Lab:** _GitHub Pages link coming soon_
+> **Try the interactive Curriculum Lab:** [https://louisashowers.github.io/curriculum-learning-explained/](https://louisashowers.github.io/curriculum-learning-explained/)
 
 **One-sentence summary:** The order of training data is a real learning signal for LLMs, but there is no universal best order — it depends on the model, the task, and how you measure "difficulty."
 
@@ -35,7 +35,13 @@ _To write._
 _To write._
 
 ## 6. Interactive Curriculum Lab
-_Link and instructions coming soon. Source is in [`docs/`](docs/)._
+**Open it here: [https://louisashowers.github.io/curriculum-learning-explained/](https://louisashowers.github.io/curriculum-learning-explained/)** (works on a phone or laptop; no install needed). The source is in [`docs/index.html`](docs/index.html).
+
+Three short activities, about 10 minutes total:
+
+1. **Metric explorer.** Set the model's probabilities for its top 5 next-token candidates and watch token entropy, perplexity, and logit gap update. You'll find cases where the metrics disagree about whether a token is "hard." A second panel shows how Acc@K and its variance (VACC) behave across 20 samples.
+2. **Curriculum builder.** Reorder 12 sample math problems (with illustrative scores) by any metric and strategy: forward, reverse, grouped, or single tier. It also shows when "forward" actually means hard → easy.
+3. **Results vs. noise.** The paper's real accuracies from Tables 1–5 as a heatmap of gains over the shuffled baseline. Turn on the noise filter to grey out results within ±4.3 points, the 95% margin of error for a score on 512 questions.
 
 ## 7. Question for you
 _To write._

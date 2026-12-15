@@ -1,5 +1,537 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Curriculum Lab</title></head>
-<body style="font-family:system-ui,sans-serif;max-width:640px;margin:48px auto;padding:0 16px">
-<h1>Curriculum Lab</h1><p>Interactive companion to <em>What Makes a Good Curriculum?</em> (Jia et al., ACL 2026). Coming soon.</p>
-</body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Curriculum Lab · What Makes a Good Curriculum?</title>
+<meta name="description" content="An interactive companion to Jia et al. (ACL 2026): explore difficulty metrics, build curricula, and read the paper's results against noise.">
+<style>
+  :root{
+    --bg:#f7f5f0; --card:#ffffff; --ink:#1c1c1a; --muted:#6b6860; --line:#e3dfd5;
+    --accent:#1f5f5b; --accent-soft:#e3efed;
+    --low:#3a7ca5; --mid:#c9a227; --high:#b5523b;
+    --pos:#2f6db5; --neg:#c0453a;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header.hero{max-width:980px;margin:0 auto;padding:48px 20px 20px}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+  h1{font:700 clamp(30px,5vw,46px)/1.08 Georgia,"Times New Roman",serif;margin:12px 0 14px;letter-spacing:-.01em}
+  .lede{font-size:18px;color:#3b3a36;max-width:720px;margin:0}
+  .lede b{color:var(--ink)}
+  nav.toc{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}
+  nav.toc a{font-size:14px;text-decoration:none;color:var(--accent);border:1px solid var(--line);background:var(--card);padding:6px 12px;border-radius:999px}
+  nav.toc a:hover{border-color:var(--accent)}
+  main{max-width:980px;margin:0 auto;padding:0 20px 60px}
+  section.act{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:28px clamp(18px,3vw,32px);margin:22px 0}
+  .act-num{font:600 12px/1 var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  h2{font:700 26px/1.2 Georgia,"Times New Roman",serif;margin:8px 0 6px}
+  h3{font-size:16px;margin:24px 0 8px}
+  p{margin:8px 0}
+  .sub{color:var(--muted);margin-top:0}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+  @media (max-width:760px){.grid2{grid-template-columns:1fr}}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+  button,.seg label{font:inherit;font-size:14px;cursor:pointer;border:1px solid var(--line);background:#fbfaf7;color:var(--ink);padding:6px 12px;border-radius:8px}
+  button:hover,.seg label:hover{border-color:var(--accent)}
+  button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .seg{display:inline-flex;flex-wrap:wrap;gap:6px}
+  .seg input{position:absolute;opacity:0;pointer-events:none}
+  .seg input:checked+label{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .seg input:focus-visible+label{outline:2px solid var(--accent);outline-offset:2px}
+  .slider-row{display:grid;grid-template-columns:92px 1fr 54px;gap:10px;align-items:center;margin:8px 0}
+  .slider-row .tok{font:13px var(--mono);background:#f1efe8;border-radius:6px;padding:3px 7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slider-row .pct{font:13px var(--mono);text-align:right;color:var(--muted)}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .bar-track{height:22px;background:#f1efe8;border-radius:5px;overflow:hidden;position:relative}
+  .bar-fill{height:100%;background:var(--accent);transition:width .25s}
+  .metrics{display:grid;gap:10px}
+  .metric{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:baseline}
+  .metric .name{font-weight:600}
+  .metric .val{font:600 22px var(--mono)}
+  .metric .how{grid-column:1/-1;font-size:13px;color:var(--muted)}
+  .verdict{grid-column:1/-1;font-size:13px;font-weight:600}
+  .v-easy{color:var(--low)} .v-mid{color:#9a7a10} .v-hard{color:var(--high)}
+  .callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:14px 0;font-size:15px}
+  .callout.warn{border-color:var(--high);background:#f8e9e5}
+  .try{font-size:14px;color:#3b3a36;background:#faf8f2;border:1px dashed var(--line);border-radius:10px;padding:10px 14px;margin-top:16px}
+  .try b{color:var(--accent)}
+  .try ol{margin:6px 0 0;padding-left:20px}
+  .eq{font:14px var(--mono);background:#f1efe8;padding:2px 6px;border-radius:5px;white-space:nowrap}
+  /* VACC */
+  .vacc-wrap{display:grid;grid-template-columns:1fr 260px;gap:24px;align-items:center}
+  @media (max-width:760px){.vacc-wrap{grid-template-columns:1fr}}
+  .dots{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+  .dot{width:20px;height:20px;border-radius:50%;background:#e9e5da;display:grid;place-items:center;font-size:11px;color:#fff;transition:background .2s}
+  .dot.ok{background:var(--accent)} .dot.no{background:#cfc9bb}
+  /* builder */
+  .controls{display:flex;flex-wrap:wrap;gap:16px 24px;margin:14px 0 6px}
+  .controls .lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+  select{font:inherit;font-size:14px;padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#fbfaf7}
+  .direction{font-size:14px;margin:8px 0 12px;min-height:1.5em}
+  .queue{position:relative;margin-top:4px}
+  .qrow{position:absolute;left:0;right:0;height:38px;display:grid;grid-template-columns:34px minmax(0,1.4fr) minmax(0,1fr) 56px;gap:10px;align-items:center;
+        padding:0 10px;border-radius:8px;border:1px solid var(--line);background:#fff;transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .4s;border-left-width:5px}
+  .qrow .pos{font:600 13px var(--mono);color:var(--muted)}
+  .qrow .pname{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .qrow .sbar{height:10px;background:#f1efe8;border-radius:5px;overflow:hidden}
+  .qrow .sbar i{display:block;height:100%;transition:width .4s}
+  .qrow .sval{font:12px var(--mono);text-align:right;color:var(--muted)}
+  .qrow.out{opacity:.25}
+  .t-low{border-left-color:var(--low)} .t-mid{border-left-color:var(--mid)} .t-high{border-left-color:var(--high)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+  .phase{font:600 11px var(--mono);letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin:0 0 6px}
+  /* heatmap */
+  .hm-wrap{overflow-x:auto;margin-top:10px}
+  table.hm{border-collapse:separate;border-spacing:3px;width:100%;min-width:520px}
+  .hm th{font-size:12px;font-weight:600;color:var(--muted);padding:4px 6px;text-align:center}
+  .hm th.rowh{text-align:left;white-space:nowrap;font:600 13px var(--mono);color:var(--ink)}
+  .hm th.fam{text-align:left;font:600 10px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding-top:10px}
+  .hm td{height:36px;text-align:center;font:13px var(--mono);border-radius:5px;cursor:pointer;transition:opacity .25s, background .25s;position:relative;outline:none}
+  .hm td.base{background:#f1efe8;color:var(--ink);cursor:default}
+  .hm td.sel{box-shadow:0 0 0 2px var(--ink)}
+  .hm td.best::after{content:"★";position:absolute;top:1px;right:4px;font-size:9px}
+  .hm td.flag::before{content:"!";position:absolute;top:1px;left:4px;font:700 10px var(--mono)}
+  .hm td.noise{opacity:.22}
+  .scale{display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--muted);margin-top:10px;flex-wrap:wrap}
+  .scale .grad{width:180px;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--neg),#f4f1ea,var(--pos))}
+  .detail{min-height:3.2em;margin-top:12px;font-size:15px;padding:10px 14px;background:#faf8f2;border-radius:8px;border:1px solid var(--line)}
+  .stat{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+  .stat div{font-size:13px;color:var(--muted)}
+  .stat b{display:block;font:600 22px var(--mono);color:var(--ink)}
+  label.chk{display:inline-flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+  footer{max-width:980px;margin:0 auto;padding:10px 20px 50px;color:var(--muted);font-size:14px}
+  footer a{color:var(--accent)}
+  @media (max-width:560px){
+    .qrow{grid-template-columns:34px minmax(0,1fr) 64px}
+    .qrow .sbar{display:none}
+    table.hm{min-width:0;border-spacing:2px}
+    .hm td{font-size:11px;height:30px}
+    .hm th{font-size:10px;padding:3px 2px}
+    .hm th.rowh{font-size:11px}
+    .slider-row{grid-template-columns:64px 1fr 44px}
+  }
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="kicker">DS 6340 · Paper companion</div>
+  <h1>Curriculum Lab</h1>
+  <p class="lede">An interactive guide to <i>What Makes a Good Curriculum? Disentangling the Effects of Data Ordering on LLM Mathematical Reasoning</i> (Jia et al., ACL 2026). Curriculum learning fine-tunes a model on the <b>same data in a different order</b>, usually "easy to hard." The paper asks what "difficulty" should mean, and whether ordering really helps. Three activities, about 10 minutes.</p>
+  <nav class="toc">
+    <a href="#explorer">1 · Metric explorer</a>
+    <a href="#builder">2 · Curriculum builder</a>
+    <a href="#results">3 · Results vs. noise</a>
+  </nav>
+</header>
+
+<main>
+<!-- ============ ACTIVITY 1 ============ -->
+<section class="act" id="explorer">
+  <div class="act-num">Activity 1</div>
+  <h2>What does "difficult" mean to a model?</h2>
+  <p class="sub">At each step of writing an answer, the transformer's LM head turns logits into probabilities with a softmax. The paper keeps the <b>top 5 candidate tokens</b> and summarizes them in different ways. Set the probabilities below and watch three metrics react.</p>
+
+  <div class="grid2">
+    <div>
+      <p style="font-size:14px;margin-bottom:0">Prompt so far: <span class="eq">… so 3 × 4 = </span> &nbsp;Next-token candidates:</p>
+      <div class="presets" role="group" aria-label="Presets">
+        <button data-p="95,2,1,1,1">Confident</button>
+        <button data-p="60,10,10,10,10">Leaning</button>
+        <button data-p="50,50,0,0,0">Coin flip</button>
+        <button data-p="20,20,20,20,20">Lost</button>
+      </div>
+      <div id="sliders"></div>
+      <p style="font-size:13px;color:var(--muted)">Sliders set relative weights; they're renormalized to sum to 100%, just like the paper's truncated top-5 distribution <span class="eq">q<sub>t,i</sub></span>.</p>
+    </div>
+    <div class="metrics">
+      <div class="metric">
+        <span class="name">Token entropy</span><span class="val" id="m-ent">–</span>
+        <span class="how">Predictive uncertainty · <span class="eq">−Σ q log₂ q</span>, in bits. 0 = certain, max log₂5 ≈ 2.32.</span>
+        <span class="verdict" id="v-ent"></span>
+      </div>
+      <div class="metric">
+        <span class="name">Token perplexity</span><span class="val" id="m-ppl">–</span>
+        <span class="how">Model surprisal · <span class="eq">2<sup>entropy</sup></span>: "how many tokens is it effectively choosing between?"</span>
+        <span class="verdict" id="v-ppl"></span>
+      </div>
+      <div class="metric">
+        <span class="name">Logit gap</span><span class="val" id="m-lg">–</span>
+        <span class="how">Confidence margin · <span class="eq">log q₍₁₎ − log q₍₂₎</span>: how far the top choice leads the runner-up.</span>
+        <span class="verdict" id="v-lg"></span>
+      </div>
+    </div>
+  </div>
+  <div class="callout" id="lesson1"></div>
+
+  <h3>Task-side metrics: Acc@K and its variance</h3>
+  <p class="sub" style="margin-bottom:0">These ignore probabilities and only ask: out of K = 20 sampled answers, how many were right?</p>
+  <div class="vacc-wrap">
+    <div>
+      <div class="slider-row" style="grid-template-columns:120px 1fr 54px">
+        <span style="font-size:14px">Correct of 20</span>
+        <input type="range" id="kcorrect" min="0" max="20" value="10" aria-label="Number correct out of 20">
+        <span class="pct" id="kval">10</span>
+      </div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+      <p style="font-size:15px">ACC = <b id="accv" class="eq">0.50</b> &nbsp;&nbsp; VACC = p̂(1 − p̂) = <b id="vaccv" class="eq">0.250</b></p>
+      <p style="font-size:14px;color:var(--muted)" id="vaccnote"></p>
+    </div>
+    <svg id="vaccplot" viewBox="0 0 260 170" role="img" aria-label="VACC as a function of accuracy: an upside-down parabola peaking at 0.25 when accuracy is 0.5">
+      <line x1="30" y1="140" x2="250" y2="140" stroke="#cfc9bb"/>
+      <line x1="30" y1="15" x2="30" y2="140" stroke="#cfc9bb"/>
+      <path id="parab" fill="none" stroke="#1f5f5b" stroke-width="2.5"/>
+      <text x="140" y="162" font-size="11" text-anchor="middle" fill="#6b6860">ACC (p̂)</text>
+      <text x="26" y="20" font-size="10" text-anchor="end" fill="#6b6860">.25</text>
+      <text x="26" y="143" font-size="10" text-anchor="end" fill="#6b6860">0</text>
+      <text x="30" y="153" font-size="10" text-anchor="middle" fill="#6b6860">0</text>
+      <text x="250" y="153" font-size="10" text-anchor="middle" fill="#6b6860">1</text>
+      <circle id="vdot" r="6" fill="#b5523b" stroke="#fff" stroke-width="2"/>
+    </svg>
+  </div>
+
+  <div class="try"><b>Try this:</b>
+    <ol>
+      <li>Click <i>Coin flip</i>, then <i>Leaning</i>. Which one does entropy call harder? Which one does logit gap call harder?</li>
+      <li>Set "correct of 20" to 0 and then to 20. Why is VACC zero both times, and which problems does VACC rank as "hardest"?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ ACTIVITY 2 ============ -->
+<section class="act" id="builder">
+  <div class="act-num">Activity 2</div>
+  <h2>Same data, different curriculum</h2>
+  <p class="sub">Twelve sample math problems, each with a score from five metrics (illustrative values, not from the paper). Pick a metric and a strategy and watch the training order rearrange. Rows are numbered in the order the model would see them.</p>
+
+  <div class="controls">
+    <div>
+      <span class="lbl">Difficulty metric</span>
+      <select id="metricSel" aria-label="Difficulty metric">
+        <option value="RS">Reasoning steps (RS)</option>
+        <option value="ACC">Accuracy, Acc@K (ACC)</option>
+        <option value="VACC">Decision variability (VACC)</option>
+        <option value="TLE" selected>Token entropy (TLE)</option>
+        <option value="LG">Logit gap (LG)</option>
+      </select>
+    </div>
+    <div>
+      <span class="lbl">Strategy</span>
+      <div class="seg" role="radiogroup" aria-label="Strategy" id="stratSeg"></div>
+    </div>
+  </div>
+  <div class="direction" id="dirNote"></div>
+  <div class="phase" id="phaseNote"></div>
+  <div class="queue" id="queue" aria-live="polite"></div>
+  <div class="legend">
+    <span style="--c:var(--low)">Low third of scores</span>
+    <span style="--c:var(--mid)">Middle third</span>
+    <span style="--c:var(--high)">High third</span>
+  </div>
+
+  <div class="try"><b>Try this:</b>
+    <ol>
+      <li>Keep <i>Forward</i> and switch the metric from TLE to LG. Which problem jumps from near the end to the start? Why?</li>
+      <li>Pick ACC + Forward. Is the model now learning easy → hard, or hard → easy?</li>
+      <li>Pick VACC. Where do the problems the model always gets right end up?</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ============ ACTIVITY 3 ============ -->
+<section class="act" id="results">
+  <div class="act-num">Activity 3</div>
+  <h2>Do the paper's gains beat the noise?</h2>
+  <p class="sub">The paper's real accuracies (Tables 1–5), shown as the <b>gain over a randomly shuffled baseline</b> in percentage points. Each benchmark has 512 questions, so a single score has a 95% margin of error of about <b>±4.3 points</b> (1.96 × √(0.25/512)), and each setting was trained once.</p>
+
+  <div class="controls">
+    <div><span class="lbl">Model</span><div class="seg" role="radiogroup" aria-label="Model" id="modelSeg"></div></div>
+    <div><span class="lbl">Direction</span><div class="seg" role="radiogroup" aria-label="Direction" id="dirSeg"></div></div>
+    <div style="align-self:end"><label class="chk"><input type="checkbox" id="noiseChk"> Grey out results within ±4.3 points</label></div>
+  </div>
+
+  <div class="hm-wrap"><table class="hm" id="hm"></table></div>
+  <div class="scale"><span>−9</span><span class="grad"></span><span>+9 points vs. baseline</span><span style="margin-left:12px">★ best of all 20 curricula for that benchmark</span><span>! flagged (see below)</span></div>
+  <div class="stat" id="stats"></div>
+  <div class="detail" id="detail">Tap or hover any cell for its exact numbers.</div>
+
+  <div class="callout warn" id="flagNote" hidden><b>Flagged row:</b> Mistral-7B's VACC↑ results are identical, to two decimals, to its ACC↑ results in Table 1 (47.27, 63.87, 54.30, 35.55, 14.65). That looks like a copy error in the paper.</div>
+
+  <div class="try"><b>Try this:</b>
+    <ol>
+      <li>Turn on the noise filter for each model. Which metric keeps the most cells that clearly beat noise?</li>
+      <li>Find Mistral-7B's MATH column in both directions. Does any curriculum beat the shuffle?</li>
+      <li>Compare RS↓ (reverse reasoning steps) across all three models on GSM8K. Is the pattern consistent?</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p>Built by Louisa Showers and Carleigh Steel for DS 6340 (Vanderbilt, Fall 2026). Results data: Jia et al., ACL 2026, Tables 1–5. Code for every metric: <a href="https://github.com/louisashowers/curriculum-learning-explained/blob/main/code/metrics.py">code/metrics.py</a>. Full write-up: <a href="https://github.com/louisashowers/curriculum-learning-explained">GitHub repository</a>.</p>
+</footer>
+
+<script>
+/* ---------------- Activity 1: metric explorer ---------------- */
+const TOKENS = ["12", "1", "7", "13", "11"];
+const weights = [60, 10, 10, 10, 10];
+const sliderBox = document.getElementById("sliders");
+TOKENS.forEach((t, i) => {
+  const row = document.createElement("div");
+  row.className = "slider-row";
+  row.innerHTML = `<span class="tok">"${t}"</span>
+    <div><input type="range" min="0" max="100" value="${weights[i]}" aria-label="Weight for token ${t}">
+    <div class="bar-track" style="height:6px;margin-top:2px"><div class="bar-fill"></div></div></div>
+    <span class="pct">0%</span>`;
+  row.querySelector("input").addEventListener("input", e => { weights[i] = +e.target.value; clearPreset(); update1(); });
+  sliderBox.appendChild(row);
+});
+function clearPreset(){ document.querySelectorAll(".presets button").forEach(b=>b.classList.remove("on")); }
+document.querySelectorAll(".presets button").forEach(b => b.addEventListener("click", () => {
+  b.dataset.p.split(",").forEach((v, i) => { weights[i] = +v; sliderBox.children[i].querySelector("input").value = v; });
+  clearPreset(); b.classList.add("on"); update1();
+}));
+
+function verdict(el, level, text){ el.className = "verdict v-" + level; el.textContent = text; }
+function update1(){
+  let total = weights.reduce((a,b)=>a+b,0);
+  if (total === 0){ weights[0] = 1; total = 1; sliderBox.children[0].querySelector("input").value = 1; }
+  const q = weights.map(w => w / total);
+  [...sliderBox.children].forEach((row, i) => {
+    row.querySelector(".pct").textContent = (q[i]*100).toFixed(0) + "%";
+    row.querySelector(".bar-fill").style.width = (q[i]*100) + "%";
+  });
+  const H = -q.filter(p=>p>0).reduce((s,p)=>s + p*Math.log2(p), 0);
+  const ppl = Math.pow(2, H);
+  const sorted = [...q].sort((a,b)=>b-a);
+  const lg = sorted[1] > 0 ? Math.log(sorted[0]) - Math.log(sorted[1]) : Infinity;
+
+  document.getElementById("m-ent").textContent = H.toFixed(2) + " bits";
+  document.getElementById("m-ppl").textContent = ppl.toFixed(2);
+  document.getElementById("m-lg").textContent = isFinite(lg) ? lg.toFixed(2) : "∞";
+
+  const eL = H < 0.6 ? "easy" : H < 1.6 ? "mid" : "hard";
+  const gL = lg > 2 ? "easy" : lg > 0.7 ? "mid" : "hard";
+  const word = {easy:"Looks easy", mid:"Medium", hard:"Looks hard"};
+  verdict(document.getElementById("v-ent"), eL, word[eL] + " (low = confident, high = unsure)");
+  verdict(document.getElementById("v-ppl"), eL, word[eL] + ` (≈ ${ppl.toFixed(1)} effective choices)`);
+  verdict(document.getElementById("v-lg"), gL, isFinite(lg) ? word[gL] + " (big = decisive, near 0 = torn)" : "Looks easy (only one candidate)");
+
+  const L = document.getElementById("lesson1");
+  const rank = {easy:0, mid:1, hard:2};
+  if (Math.abs(rank[eL] - rank[gL]) >= 1 && eL !== gL){
+    L.innerHTML = `<b>The metrics disagree.</b> Entropy says <i>${word[eL].toLowerCase()}</i>, logit gap says <i>${word[gL].toLowerCase()}</i>. ` +
+      (gL === "hard" && eL !== "hard" ? "Probability is concentrated on a few tokens (low entropy), but the top two are nearly tied (small gap)." :
+       "The top token clearly leads (big gap), but the rest of the probability is spread across many tokens (higher entropy).") +
+      " This is why the paper tests several metric families: they can rank the same problem differently.";
+  } else {
+    L.innerHTML = "<b>Here the metrics agree.</b> Try <i>Coin flip</i> or <i>Leaning</i> to find a case where entropy and logit gap give different answers.";
+  }
+}
+update1();
+
+/* VACC */
+const parab = [];
+for (let i=0;i<=50;i++){ const p=i/50; parab.push(`${i?'L':'M'}${30+220*p},${140-125*(p*(1-p))/0.25}`); }
+document.getElementById("parab").setAttribute("d", parab.join(" "));
+const dots = document.getElementById("dots");
+for (let i=0;i<20;i++){ const d=document.createElement("span"); d.className="dot"; dots.appendChild(d); }
+function updateV(){
+  const k = +document.getElementById("kcorrect").value, p = k/20, v = p*(1-p);
+  document.getElementById("kval").textContent = k;
+  [...dots.children].forEach((d,i)=>{ d.className = "dot " + (i<k ? "ok" : "no"); d.textContent = i<k ? "✓" : "✗"; });
+  document.getElementById("accv").textContent = p.toFixed(2);
+  document.getElementById("vaccv").textContent = v.toFixed(3);
+  const c = document.getElementById("vdot"); c.setAttribute("cx", 30+220*p); c.setAttribute("cy", 140-125*v/0.25);
+  document.getElementById("vaccnote").textContent =
+    k===0 ? "Always wrong: VACC = 0, the same as a problem it always gets right." :
+    k===20 ? "Always right: VACC = 0. VACC can't tell this apart from a problem the model never solves." :
+    Math.abs(p-0.5)<0.06 ? "Right about half the time: VACC hits its maximum, 0.25. These are problems at the edge of the model's ability." :
+    "VACC is a function of ACC alone, so the two metrics are not independent.";
+}
+document.getElementById("kcorrect").addEventListener("input", updateV);
+updateV();
+
+/* ---------------- Activity 2: curriculum builder ---------------- */
+// Illustrative problems. ACC = fraction right of 20; TLE in bits; LG in nats; RS = reasoning steps.
+const PROBS = [
+  {n:"2 + 3 × 4",                      RS:2, ACC:1.00, TLE:0.15, LG:5.1},
+  {n:"Half of 86",                     RS:1, ACC:0.95, TLE:0.22, LG:4.6},
+  {n:"Apples left after giving 7 away",RS:2, ACC:0.90, TLE:0.40, LG:3.8},
+  {n:"Perimeter of a rectangle",       RS:3, ACC:0.85, TLE:0.55, LG:3.1},
+  {n:"Discount then sales tax",        RS:4, ACC:0.70, TLE:0.95, LG:1.2},
+  {n:"Train speed word problem",       RS:5, ACC:0.65, TLE:0.80, LG:2.2},
+  {n:"Solve 3x − 7 = 2x + 5",          RS:3, ACC:0.60, TLE:0.70, LG:0.6},
+  {n:"Probability of two sixes",       RS:4, ACC:0.50, TLE:1.30, LG:0.9},
+  {n:"Ages puzzle (in 5 years…)",      RS:6, ACC:0.40, TLE:1.10, LG:1.6},
+  {n:"Sum of a geometric series",      RS:5, ACC:0.30, TLE:1.55, LG:0.5},
+  {n:"Integral by substitution",       RS:7, ACC:0.15, TLE:1.85, LG:0.8},
+  {n:"Competition number theory",      RS:9, ACC:0.05, TLE:2.05, LG:0.3},
+];
+PROBS.forEach(p => p.VACC = +(p.ACC*(1-p.ACC)).toFixed(4));
+const META = {
+  RS:  {fmt:v=>v+" steps", easyHigh:false, label:"reasoning steps"},
+  ACC: {fmt:v=>v.toFixed(2), easyHigh:true,  label:"accuracy"},
+  VACC:{fmt:v=>v.toFixed(3), easyHigh:null,  label:"decision variability"},
+  TLE: {fmt:v=>v.toFixed(2)+" b", easyHigh:false, label:"token entropy"},
+  LG:  {fmt:v=>v.toFixed(1), easyHigh:true,  label:"logit gap"},
+};
+const STRATS = [
+  ["shuffle","Shuffle (baseline)"],["forward","Forward ↑"],["reverse","Reverse ↓"],
+  ["group_forward","Grouped ↑"],["group_reverse","Grouped ↓"],["single_low","Low third only"],["single_high","High third only"]
+];
+const stratSeg = document.getElementById("stratSeg");
+STRATS.forEach(([v,l],i)=>{
+  stratSeg.insertAdjacentHTML("beforeend", `<input type="radio" name="strat" id="st-${v}" value="${v}" ${v==="forward"?"checked":""}><label for="st-${v}">${l}</label>`);
+});
+
+// Seeded shuffle so the same choice always gives the same order (like seed=0 in metrics.py)
+function rng(seed){ return () => (seed = (seed*1664525 + 1013904223) % 4294967296) / 4294967296; }
+function shuffled(arr, seed){ const a=[...arr], r=rng(seed); for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+
+const queue = document.getElementById("queue");
+const ROW_H = 44;
+queue.style.height = (PROBS.length*ROW_H) + "px";
+const rowEls = PROBS.map((p,i)=>{
+  const el = document.createElement("div");
+  el.className = "qrow";
+  el.innerHTML = `<span class="pos"></span><span class="pname">${p.n}</span><span class="sbar"><i></i></span><span class="sval"></span>`;
+  queue.appendChild(el); return el;
+});
+
+function build(){
+  const m = document.getElementById("metricSel").value;
+  const s = document.querySelector('input[name=strat]:checked').value;
+  const scores = PROBS.map(p=>p[m]);
+  const asc = PROBS.map((_,i)=>i).sort((a,b)=>scores[a]-scores[b] || a-b);
+  const thirds = [asc.slice(0,4), asc.slice(4,8), asc.slice(8)];
+  const tierOf = {}; thirds.forEach((t,ti)=>t.forEach(i=>tierOf[i]=ti));
+  let order, used = new Set(asc);
+  if (s==="shuffle") order = shuffled(asc.slice().sort((a,b)=>a-b), 7);
+  else if (s==="forward") order = asc;
+  else if (s==="reverse") order = [...asc].reverse();
+  else {
+    const sh = thirds.map((t,k)=>shuffled(t, 11+k));
+    if (s==="group_forward") order = [...sh[0],...sh[1],...sh[2]];
+    else if (s==="group_reverse") order = [...sh[2],...sh[1],...sh[0]];
+    else { const keep = s==="single_low" ? sh[0] : sh[2]; used = new Set(keep);
+           order = [...keep, ...asc.filter(i=>!used.has(i))]; }
+  }
+  const max = Math.max(...scores);
+  order.forEach((idx, pos)=>{
+    const el = rowEls[idx];
+    el.style.transform = `translateY(${pos*ROW_H}px)`;
+    el.classList.toggle("out", !used.has(idx));
+    el.className = el.className.replace(/\bt-\w+/g,"").trim() + " t-" + ["low","mid","high"][tierOf[idx]];
+    el.querySelector(".pos").textContent = used.has(idx) ? "#" + (pos+1) : "—";
+    const bar = el.querySelector(".sbar i");
+    bar.style.width = (100*scores[idx]/max) + "%";
+    bar.style.background = ["var(--low)","var(--mid)","var(--high)"][tierOf[idx]];
+    el.querySelector(".sval").textContent = META[m].fmt(scores[idx]);
+  });
+
+  // direction explanation
+  const meta = META[m], dir = document.getElementById("dirNote");
+  const ascending = ["forward","group_forward","single_low"].includes(s), descending = ["reverse","group_reverse","single_high"].includes(s);
+  let txt = "";
+  if (s==="shuffle") txt = "Random order. This is the paper's baseline that every curriculum is compared against.";
+  else if (meta.easyHigh===null) txt = `Sorted by ${meta.label}, ${ascending?"low → high":"high → low"}. VACC isn't "easy vs. hard": low VACC holds both problems the model always solves <i>and</i> ones it never solves; high VACC is the ones it gets right about half the time.`;
+  else {
+    const easyFirst = (ascending && !meta.easyHigh) || (descending && meta.easyHigh);
+    txt = `Sorted by ${meta.label}, ${ascending?"low → high":"high → low"}. For this metric a <b>${meta.easyHigh?"high":"low"}</b> score means easy, so this is <b>${easyFirst?"easy → hard":"hard → easy"}</b>.`;
+    if (meta.easyHigh && ascending) txt += " Careful: \"forward\" here actually starts with the hardest problems.";
+  }
+  if (s.startsWith("single")) txt += " Only one third of the data is used for training; the rest is greyed out.";
+  dir.innerHTML = txt;
+  document.getElementById("phaseNote").textContent = s.startsWith("group") ? "Three tiers, shuffled inside each tier" : "";
+}
+document.getElementById("metricSel").addEventListener("change", build);
+stratSeg.addEventListener("change", build);
+build();
+
+/* ---------------- Activity 3: results heatmap ---------------- */
+const BENCH = ["MMQA","ASDiv","GSM8K","MBench","MATH"];
+const BENCH_FULL = {MMQA:"MetaMathQA (in-distribution)",ASDiv:"ASDiv",GSM8K:"GSM8K",MBench:"MBench",MATH:"MATH (hardest)"};
+const BASE = {"Gemma-4B":[51.17,73.44,53.52,35.35,21.68],"Mistral-7B":[54.30,68.55,60.35,36.72,18.75],"Llama-8B":[59.57,74.02,62.50,38.09,18.55]};
+const R = {
+"Gemma-4B":{"RS↑":[54.49,75.78,54.30,35.77,25.78],"RS↓":[53.91,75.39,56.05,30.27,19.53],"SC↑":[52.73,76.37,55.86,37.50,24.80],"SC↓":[51.37,77.34,53.52,30.27,24.02],"CD↑":[48.63,76.17,52.34,33.01,21.88],"CD↓":[50.59,76.56,54.10,32.42,20.90],"ACC↑":[58.59,75.20,56.25,28.32,24.61],"ACC↓":[56.64,77.15,57.42,36.52,23.63],"SLP↑":[56.84,75.20,56.84,32.42,24.41],"SLP↓":[48.63,73.44,52.15,31.45,24.02],"TLP↑":[53.12,75.59,54.30,38.48,22.85],"TLP↓":[46.09,71.88,49.02,33.79,20.70],"LG↑":[52.73,75.20,53.52,35.55,24.61],"LG↓":[54.30,77.15,57.03,38.09,24.72],"SLE↑":[53.71,75.59,55.86,34.57,24.22],"SLE↓":[53.52,78.52,55.47,33.40,23.63],"TLE↑":[53.52,75.78,56.05,35.16,22.85],"TLE↓":[50.59,75.59,53.91,31.45,25.79],"VACC↑":[56.25,76.56,57.42,31.45,26.17],"VACC↓":[60.16,75.39,58.40,36.72,24.41]},
+"Mistral-7B":{"RS↑":[50.59,74.22,59.77,36.91,16.41],"RS↓":[60.16,73.24,65.62,38.09,17.58],"SC↑":[51.37,71.68,55.66,39.45,16.41],"SC↓":[50.59,72.85,59.57,37.89,16.99],"CD↑":[52.15,72.85,57.81,36.72,16.21],"CD↓":[53.76,73.63,62.30,38.12,16.80],"ACC↑":[47.27,63.87,54.30,35.55,14.65],"ACC↓":[52.15,71.48,60.35,36.52,16.80],"SLP↑":[51.17,72.27,57.81,40.23,17.38],"SLP↓":[52.73,73.24,63.09,40.43,17.19],"TLP↑":[53.32,70.70,62.70,40.04,18.55],"TLP↓":[54.49,73.24,60.55,39.43,16.21],"LG↑":[55.27,74.22,60.16,40.04,16.21],"LG↓":[52.24,70.12,59.96,40.23,17.97],"SLE↑":[54.49,72.27,59.57,38.87,14.84],"SLE↓":[52.73,74.02,59.96,39.94,18.75],"TLE↑":[54.66,70.70,60.16,40.21,16.80],"TLE↓":[50.00,73.24,60.74,40.43,16.98],"VACC↑":[47.27,63.87,54.30,35.55,14.65],"VACC↓":[55.15,71.48,60.67,36.92,16.80]},
+"Llama-8B":{"RS↑":[54.49,77.34,60.35,35.74,21.88],"RS↓":[63.67,77.73,70.90,38.67,20.31],"SC↑":[61.72,75.78,64.95,38.48,20.90],"SC↓":[59.79,74.61,64.85,37.70,17.77],"CD↑":[49.61,71.09,57.33,31.64,19.74],"CD↓":[52.93,76.95,62.89,36.33,19.13],"ACC↑":[56.25,76.17,60.16,36.91,21.02],"ACC↓":[55.86,78.71,65.04,36.52,20.51],"SLP↑":[57.23,76.76,65.43,42.04,20.90],"SLP↓":[50.98,72.66,60.16,40.04,18.36],"TLP↑":[58.40,77.15,67.77,33.20,21.09],"TLP↓":[58.98,75.39,66.02,36.72,24.02],"LG↑":[56.25,77.93,69.92,34.77,19.73],"LG↓":[58.79,75.39,66.80,38.48,21.68],"SLE↑":[58.98,79.49,61.91,39.45,21.29],"SLE↓":[56.25,74.02,62.89,34.96,21.88],"TLE↑":[58.01,72.85,70.12,35.94,23.83],"TLE↓":[55.47,76.95,56.84,36.72,22.46],"VACC↑":[56.05,76.76,63.28,35.16,19.53],"VACC↓":[63.09,78.91,60.97,41.02,21.48]}
+};
+const FAMS = [
+  ["Problem difficulty",["RS","SC","CD","ACC"]],
+  ["Model surprisal",["SLP","TLP"]],
+  ["Confidence margin",["LG"]],
+  ["Predictive uncertainty",["SLE","TLE"]],
+  ["Decision variability",["VACC"]],
+];
+const NAMES = {RS:"reasoning steps",SC:"symbol complexity",CD:"comprehension difficulty",ACC:"accuracy (Acc@K)",SLP:"sequence perplexity",TLP:"token perplexity",LG:"logit gap",SLE:"sequence entropy",TLE:"token entropy",VACC:"variance of Acc@K"};
+const NOISE = 4.33;
+let model = "Llama-8B", dirn = "↓", selKey = null;
+
+const modelSeg = document.getElementById("modelSeg"), dirSeg = document.getElementById("dirSeg");
+Object.keys(R).forEach(m => modelSeg.insertAdjacentHTML("beforeend", `<input type="radio" name="model" id="mo-${m}" value="${m}" ${m===model?"checked":""}><label for="mo-${m}">${m}</label>`));
+[["↑","Forward ↑"],["↓","Reverse ↓"]].forEach(([v,l]) => dirSeg.insertAdjacentHTML("beforeend", `<input type="radio" name="dirn" id="di-${v==="↑"?"f":"r"}" value="${v}" ${v===dirn?"checked":""}><label for="di-${v==="↑"?"f":"r"}">${l}</label>`));
+modelSeg.addEventListener("change", e => { model = e.target.value; selKey=null; drawHM(); });
+dirSeg.addEventListener("change", e => { dirn = e.target.value; selKey=null; drawHM(); });
+document.getElementById("noiseChk").addEventListener("change", drawHM);
+
+function color(g){
+  const t = Math.max(-1, Math.min(1, g/9)), a = Math.abs(t);
+  const base = [244,241,234], pos = [47,109,181], neg = [192,69,58], c = t>=0?pos:neg;
+  const mix = base.map((b,i)=>Math.round(b + (c[i]-b)*a));
+  return {bg:`rgb(${mix})`, fg: a>0.55 ? "#fff" : "#1c1c1a"};
+}
+function bestPerBench(m){
+  return BENCH.map((_,j)=>{ let bk=null,bv=-1e9; for (const [k,v] of Object.entries(R[m])) if (v[j]>bv){bv=v[j];bk=k;} return bk; });
+}
+function drawHM(){
+  const T = document.getElementById("hm"), hide = document.getElementById("noiseChk").checked;
+  const base = BASE[model], rows = R[model], best = bestPerBench(model);
+  let h = `<thead><tr><th></th>${BENCH.map(b=>`<th scope="col">${b}</th>`).join("")}</tr></thead><tbody>`;
+  h += `<tr><th class="rowh" scope="row">Shuffled</th>${base.map(v=>`<td class="base" title="Baseline accuracy">${v.toFixed(1)}%</td>`).join("")}</tr>`;
+  let beyond=0, up=0, down=0, total=0;
+  FAMS.forEach(([fam, mets])=>{
+    h += `<tr><th class="fam" colspan="6">${fam}</th></tr>`;
+    mets.forEach(mt=>{
+      const key = mt+dirn, vals = rows[key];
+      h += `<tr><th class="rowh" scope="row" title="${NAMES[mt]}">${key}</th>`;
+      vals.forEach((v,j)=>{
+        const g = v - base[j], c = color(g), noisy = Math.abs(g) < NOISE;
+        total++; if(!noisy){beyond++; g>0?up++:down++;}
+        const flag = model==="Mistral-7B" && key==="VACC↑";
+        const cls = [noisy&&hide?"noise":"", best[j]===key?"best":"", flag?"flag":"", selKey===key+"|"+j?"sel":""].join(" ");
+        h += `<td class="${cls}" style="background:${c.bg};color:${c.fg}" data-k="${key}" data-j="${j}" tabindex="0" aria-label="${key} on ${BENCH[j]}: ${g>=0?"+":""}${g.toFixed(1)} points">${g>=0?"+":""}${g.toFixed(1)}</td>`;
+      });
+      h += `</tr>`;
+    });
+  });
+  T.innerHTML = h + "</tbody>";
+  document.getElementById("stats").innerHTML =
+    `<div><b>${total}</b>results in this view</div><div><b>${total-beyond}</b>within ±4.3 (noise)</div><div><b style="color:var(--pos)">${up}</b>clearly better</div><div><b style="color:var(--neg)">${down}</b>clearly worse</div>`;
+  document.getElementById("flagNote").hidden = !(model==="Mistral-7B" && dirn==="↑");
+  T.querySelectorAll("td[data-k]").forEach(td=>{
+    const show = ()=>showDetail(td.dataset.k, +td.dataset.j);
+    td.addEventListener("mouseenter", show); td.addEventListener("focus", show);
+    td.addEventListener("click", ()=>{ selKey = td.dataset.k+"|"+td.dataset.j; drawHM(); showDetail(td.dataset.k, +td.dataset.j); });
+  });
+}
+function showDetail(key, j){
+  const v = R[model][key][j], b = BASE[model][j], g = v-b, mt = key.slice(0,-1);
+  const easyHigh = ["ACC","LG"].includes(mt), asc = key.endsWith("↑");
+  let orderTxt = mt==="VACC" ? (asc?"low → high VACC":"high → low VACC (most inconsistent problems first)")
+    : (asc===!easyHigh ? "easy → hard" : "hard → easy");
+  document.getElementById("detail").innerHTML =
+    `<b>${model} · ${NAMES[mt]} ${asc?"forward ↑":"reverse ↓"} (${orderTxt}) · ${BENCH_FULL[BENCH[j]]}</b><br>` +
+    `${v.toFixed(2)}% vs. shuffled baseline ${b.toFixed(2)}% → <b style="color:${g>=0?"var(--pos)":"var(--neg)"}">${g>=0?"+":""}${g.toFixed(2)} points</b>. ` +
+    (Math.abs(g) < NOISE ? "That's inside the ±4.3-point margin, so it could be noise." : "That's bigger than the ±4.3-point margin for one score, though with a single run it still isn't proof.");
+}
+drawHM();
+</script>
+</body>
+</html>
