@@ -20,18 +20,22 @@ By Louisa Showers and Carleigh Steel
 8. [References](#8-references)
 
 ## 1. The problem
-When people learn math, nobody starts with integrals: we learn arithmetic first and build up. **Curriculum learning** (Bengio et al., 2009) applies that idea to machine learning. Keep the training set exactly the same, but sort it from easy to hard before training.
+When people learn math, nobody starts with integrals: we learn arithmetic first and build up. **Curriculum learning** applies that idea to machine learning. Keep the training set exactly the same, but sort it from easy to hard before training.
 
-Curriculum learning is now popular for improving LLM reasoning, but the evidence is contradictory. Some papers find that easy → hard helps; others find hard → easy works better. These studies are hard to compare for three reasons:
+Bengio et al. (2009) named and formalized the idea. They described a curriculum as a sequence of training distributions that starts by weighting easy examples and gradually shifts toward the full dataset. In their experiments (shape recognition and a Wikipedia language model), easy-first training beat both random order and hard-to-easy order. But they were explicit about what they *couldn't* answer: they had no general principle for choosing the ordering, and why curricula help was "still to be clarified."
 
-- **"Difficulty" means something different in every paper.** Some use problem length, some use a model's loss, and some use a large LLM's rating.
+Fifteen years later, those questions are still open, and curriculum learning is now popular for improving LLM reasoning. Soviany et al.'s (2022) survey of nearly 200 curriculum papers names the two main obstacles: ranking examples by difficulty, and choosing how fast to move through them. The survey also shows the evidence pointing both ways. "Anti-curriculum" (hard → easy) has worked better in some settings, such as noisy speech recognition, and the authors warn that a curriculum "may degrade data diversity and produce worse results." Studies of LLM curricula are hard to compare for three reasons:
+
+- **"Difficulty" means something different in every paper.** NLP work has used sentence length, word rarity, model loss, and uncertainty (Soviany et al., 2022); recent LLM work adds ratings from a large LLM.
 - **Training setups differ.** Different models, datasets, and hyperparameters make it impossible to isolate the effect of order.
 - **Many use online or RL curricula,** where the order changes during training based on rewards or model feedback. That mixes the effect of data order with optimization and reward effects.
 
 So nobody could say *when* curriculum learning helps, *which direction* is better, or *which difficulty measure* to use.
 
 ## 2. What this paper adds
-Jia et al. run a **controlled, offline** experiment: the same 20,000 MetaMathQA math problems, the same supervised fine-tuning (LoRA, identical hyperparameters), and three base models (Gemma3-4B, Mistral-7B, Llama3.1-8B). **The only thing that changes between runs is the order of the training data.**
+Jia et al. run a **controlled, offline** experiment. In Soviany et al.'s taxonomy, this is "vanilla" curriculum learning: the order is fixed by a rule before training starts, rather than re-ranked from the model's loss as training goes ("self-paced" learning). Everything else is held fixed: the same 20,000 MetaMathQA math problems, the same supervised fine-tuning (LoRA, identical hyperparameters), and three base models (Gemma3-4B, Mistral-7B, Llama3.1-8B). **The only thing that changes between runs is the order of the training data.**
+
+**About the training data.** MetaMathQA (Yu et al., 2023) is a 395K-problem dataset that GPT-3.5-Turbo generated from the GSM8K and MATH *training* sets. It includes extra worked solutions, rephrased questions, and "backward" questions that hide one number and give the final answer. Yu et al. found that this variety in question types, not just volume, drove their accuracy gains. Jia et al. train on a 20K subset of it.
 
 Their contributions:
 
@@ -64,7 +68,8 @@ Each problem is sampled **K = 20 times at temperature 0.7**, and every metric is
 Two things worth noticing:
 
 - **The metrics can disagree.** In the left panel below, two tokens split the probability 50/50: entropy is only 1 bit (fairly confident), but the logit gap is 0 (completely torn). In the middle panel, the top token clearly leads (gap 1.79), but entropy is higher (1.77 bits).
-- **VACC isn't "easy vs. hard."** It is 0 for problems the model always solves *and* for problems it never solves, and it peaks for problems on the edge of the model's ability.
+- **Token-level entropy is noisy.** Wang et al. (2025) measured token entropy in math reasoning chains and found that about half of all tokens have entropy below 0.01. Only about 20% have high entropy, and those are mostly "forking" words like *wait*, *however*, *thus*, and *suppose*, where the reasoning can branch. A problem's average token entropy is therefore driven by a few decision points. Jia et al. cite this to explain why TLE gives larger but less stable gains than sequence-level entropy. (Wang et al. compute entropy over the full vocabulary; Jia et al. use only the top 5 tokens.)
+- **VACC isn't "easy vs. hard."** It is 0 for problems the model always solves *and* for problems it never solves, and it peaks for problems on the edge of the model's ability. Bengio et al. (2009) suggested exactly this as future work: choosing examples near the frontier of what the learner can currently do. VACC is one concrete way to measure that frontier.
 
 ![Left and middle: entropy and logit gap disagree on two token distributions. Right: VACC is an upside-down parabola peaking at ACC = 0.5](figures/metric_disagreement.png)
 
@@ -74,7 +79,7 @@ Two things worth noticing:
 **Careful with direction:** the paper's ↑ ("forward") always means *ascending score*. For ACC and LG a high score means easy, so ACC↑ actually trains **hard → easy**.
 
 ### Step 3: Fine-tune and evaluate
-Each curriculum is used for supervised fine-tuning with the usual next-token (causal LM) loss. Every run uses LoRA (rank 64, α = 128), learning rate 5e-5 with a cosine schedule, and 3 epochs, plus FlashAttention-2 and DeepSpeed ZeRO-2 for memory. The checkpoint with the lowest validation loss (checked every 25 steps) is evaluated on 512 problems from each benchmark.
+Each curriculum is used for supervised fine-tuning with the usual next-token (causal LM) loss. Every run uses **LoRA** (Hu et al., 2021) instead of full fine-tuning. LoRA freezes each pretrained weight matrix $W_0$ and learns a small update $BA$, where $B$ and $A$ have rank $r$, scaled by $\alpha / r$. $B$ starts at zero, so training begins exactly at the base model. Here $r = 64$ and $\alpha = 128$, so the update is scaled by 2. Hu et al. found that a rank as small as 1 was enough on their GPT-3 tasks, so 64 is generous. Training only these small matrices is what makes dozens of separate fine-tuning runs affordable. Other settings: learning rate 5e-5 with a cosine schedule, 3 epochs, and FlashAttention-2 and DeepSpeed ZeRO-2 for memory. The checkpoint with the lowest validation loss (checked every 25 steps) is evaluated on 512 problems from each benchmark.
 
 ### Pseudocode
 ```text
@@ -118,10 +123,12 @@ evaluate the best-validation-loss checkpoint on 5 benchmarks
 2. **Some numbers look wrong.** Mistral-7B's VACC↑ row in Table 5 is identical, to two decimals, to its ACC↑ row in Table 1 (47.27, 63.87, 54.30, 35.55, 14.65), and the ↓ rows nearly match. The text also reports a "+7.6% on MBench" for Llama under TLE↑, but in Table 4 that gain is on GSM8K; on MBench, TLE↑ is 2.2 points *below* baseline.
 3. **The five "dimensions" overlap.** VACC is a direct function of ACC ($\hat p(1-\hat p)$), and perplexity and entropy measure closely related properties of the same distribution. Calling them five complementary dimensions overstates their independence.
 4. **Checkpoint selection may bias the comparison.** Picking the lowest-validation-loss checkpoint can stop a forward run before it has learned much from its hardest examples (see [Section 7](#7-question-for-you)).
-5. **Direction labels are confusing.** "Forward" means ascending score, which is easy → hard for most metrics but hard → easy for ACC and LG.
-6. **Narrow scope.** Only math, only LoRA SFT, only 4–8B base models, and the problem-difficulty ratings come from an LLM judge, not humans. The appendix's online curricula also score well below the offline shuffled baseline (for example, Llama GSM8K 44.7–56.6 vs. 62.5), which the paper doesn't discuss.
+5. **The fixed ranking can go stale.** Every difficulty score is computed once, from the *base* model, before training. But fine-tuning changes what the model finds easy: Wang et al. (2025) observe that supervised fine-tuning pushes the model's predictions toward a single confident answer. A problem that was "hard" at step 0 may be easy by epoch 2. Soviany et al. (2022) describe "self-paced" curricula that re-rank as the model learns; the paper's online experiments (Appendix E) try this, but they score below the offline baseline.
+6. **GSM8K and MATH aren't fully out-of-distribution.** The paper calls them out-of-distribution, but MetaMathQA was generated from the GSM8K and MATH training sets (Yu et al., 2023). The test questions are new, but they come from the same sources and style as the training data. Only ASDiv and MBench are truly separate.
+7. **Direction labels are confusing.** "Forward" means ascending score, which is easy → hard for most metrics but hard → easy for ACC and LG.
+8. **Narrow scope.** Only math, only LoRA SFT (Hu et al. note that a low-rank update won't suit every task, so results may differ with full fine-tuning), only 4–8B base models, and the problem-difficulty ratings come from an LLM judge, not humans. The appendix's online curricula also score well below the offline shuffled baseline (for example, Llama GSM8K 44.7–56.6 vs. 62.5), which the paper doesn't discuss.
 
-**When to use this in practice.** Reordering data costs nothing, so it's worth trying when you fine-tune a model. But test it on your own model and task with several seeds before trusting a small gain. Grouped curricula (sort into tiers, shuffle within each) are a safer default than a strict sort, and reverse logit gap was the most consistent choice in this paper.
+**When to use this in practice.** Reordering data costs nothing, so it's worth trying when you fine-tune a model. But test it on your own model and task with several seeds before trusting a small gain. Grouped curricula (sort into tiers, shuffle within each) are a safer default than a strict sort, because they keep a mix of problem types in every stretch of training. That matters given Soviany et al.'s warning that curricula can reduce data diversity, and Yu et al.'s finding that question diversity drove MetaMath's gains. In this paper reverse logit gap was the most consistent choice.
 
 ## 6. Interactive Curriculum Lab
 **Open it here: [https://louisashowers.github.io/curriculum-learning-explained/](https://louisashowers.github.io/curriculum-learning-explained/)** (works on a phone or laptop; no install needed). The source is in [`docs/index.html`](docs/index.html).
@@ -147,11 +154,11 @@ So the comparison isn't purely about order. It's also about how much of the data
 
 ## 8. References
 1. **Jia et al. (2026).** *What Makes a Good Curriculum? Disentangling the Effects of Data Ordering on LLM Mathematical Reasoning.* In Proceedings of ACL 2026 (Long Papers). [ACL Anthology 2026.acl-long.1591](https://aclanthology.org/2026.acl-long.1591/) · [authors' code](https://github.com/karpning/Curriculum_evaluation). The paper this repository explains.
-2. **Bengio, Louradour, Collobert & Weston (2009).** *Curriculum Learning.* ICML 2009, pp. 41–48. [mlanthology](https://mlanthology.org/icml/2009/bengio2009icml-curriculum/). The original paper that named curriculum learning and showed that training easy → hard can speed up learning. It's the "forward" idea this paper puts to a controlled test.
-3. **Soviany, Ionescu, Rota & Sebe (2022).** *Curriculum Learning: A Survey.* International Journal of Computer Vision 130(6), 1526–1565. [arXiv:2101.10382](https://arxiv.org/abs/2101.10382). A broad survey that sorts curriculum methods by how they rank difficulty and schedule data. Useful background for why "how do you define difficulty?" is the central open question.
-4. **Hu et al. (2021).** *LoRA: Low-Rank Adaptation of Large Language Models.* ICLR 2022. [arXiv:2106.09685](https://arxiv.org/abs/2106.09685). The fine-tuning method used in every run. It freezes the pretrained weights and trains small low-rank matrices, which is why the authors could afford so many training runs.
-5. **Yu et al. (2023).** *MetaMath: Bootstrap Your Own Mathematical Questions for Large Language Models.* ICLR 2024. [arXiv:2309.12284](https://arxiv.org/abs/2309.12284). Introduces MetaMathQA, the training set that every curriculum in the paper reorders.
-6. **Wang et al. (2025).** *Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning.* NeurIPS 2025. [arXiv:2506.01939](https://arxiv.org/abs/2506.01939). Shows that only about 20% of tokens in a reasoning chain have high entropy and act as "forks." The paper cites this to explain why token-level entropy is a noisier curriculum signal than sequence-level entropy.
+2. **Bengio, Louradour, Collobert & Weston (2009).** *Curriculum Learning.* ICML 2009, pp. 41–48. [mlanthology](https://mlanthology.org/icml/2009/bengio2009icml-curriculum/). The original paper that named and formalized curriculum learning. Easy-first beat random and hard-to-easy order in their experiments, but they left the choice of ordering as an open question. Used in Sections 1 and 3 (the "frontier of ability" idea behind VACC).
+3. **Soviany, Ionescu, Rota & Sebe (2022).** *Curriculum Learning: A Survey.* International Journal of Computer Vision 130(6), 1526–1565. [arXiv:2101.10382](https://arxiv.org/abs/2101.10382). A survey of nearly 200 curriculum papers. We use its account of how inconsistently difficulty is defined, its evidence that hard-to-easy sometimes wins, its warning that curricula can reduce data diversity, and its "vanilla" vs. "self-paced" distinction (Sections 1, 2, and 5).
+4. **Hu et al. (2021).** *LoRA: Low-Rank Adaptation of Large Language Models.* ICLR 2022. [arXiv:2106.09685](https://arxiv.org/abs/2106.09685). The fine-tuning method used in every run. Explains what r = 64 and α = 128 mean, why dozens of training runs were affordable, and why results might differ with full fine-tuning (Sections 3 and 5).
+5. **Yu et al. (2023).** *MetaMath: Bootstrap Your Own Mathematical Questions for Large Language Models.* ICLR 2024. [arXiv:2309.12284](https://arxiv.org/abs/2309.12284). Introduces MetaMathQA, the training set every curriculum reorders. It shows the data was generated from GSM8K and MATH training questions, which is the basis of our out-of-distribution critique, and that question diversity drove MetaMath's gains (Sections 2 and 5).
+6. **Wang et al. (2025).** *Beyond the 80/20 Rule: High-Entropy Minority Tokens Drive Effective Reinforcement Learning for LLM Reasoning.* NeurIPS 2025. [arXiv:2506.01939](https://arxiv.org/abs/2506.01939). Shows that only about 20% of tokens in a reasoning chain have high entropy and act as "forks." Explains why token-level entropy is a noisy difficulty signal, and supports our point that fine-tuning sharpens predictions so a fixed ranking can go stale (Sections 3 and 5).
 
 ## Repository layout
 | Folder | What's inside |
