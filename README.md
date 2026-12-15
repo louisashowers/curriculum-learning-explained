@@ -166,3 +166,4 @@ So the comparison isn't purely about order. It's also about how much of the data
 | `code/` | Documented Python for computing each difficulty metric and building a curriculum |
 | `figures/` | Diagrams and result charts; `make_figures.py` regenerates all of them |
 | `docs/` | The interactive Curriculum Lab, served by GitHub Pages |
+| `slides/` | Presentation deck (.pptx, editable) with speaker notes, plus a PDF copy |
