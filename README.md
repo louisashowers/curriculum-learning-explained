@@ -5,6 +5,7 @@ DS 6340 · Generative AI Models in Theory and Practice · Vanderbilt University 
 By Louisa Showers and Carleigh Steel
 
 > **Watch the presentation:** [youtu.be/9XSLamYuS2A](https://youtu.be/9XSLamYuS2A)
+>
 > **Try the interactive Curriculum Lab:** [https://louisashowers.github.io/curriculum-learning-explained/](https://louisashowers.github.io/curriculum-learning-explained/)
 
 **One-sentence summary:** The order of training data is a real learning signal for LLMs, but there is no universal best order — it depends on the model, the task, and how you measure "difficulty."
